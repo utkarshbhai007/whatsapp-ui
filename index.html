@@ -1,0 +1,61 @@
+<!-- frontend/index.html -->
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>WhatsApp Auto Sender</title>
+  <style>
+    body{font-family:system-ui,Segoe UI,Roboto;margin:30px}
+    label{display:block;margin-top:10px}
+    #status{margin-top:16px}
+  </style>
+</head>
+<body>
+  <h1>WhatsApp Auto Sender</h1>
+  <form id="sendForm">
+    <label>Numbers file (.txt) <input name="numbers" type="file" accept=".txt" required></label>
+    <label>Image <input name="image" type="file" accept="image/*" required></label>
+    <label>Caption<textarea name="caption" rows="6" cols="60"></textarea></label>
+    <label>API Key <input name="api_key" type="password" placeholder="Your API key" required></label>
+    <button type="submit">Send</button>
+  </form>
+
+  <div id="status"></div>
+
+  <script>
+    const BACKEND = "https://YOUR_BACKEND_DOMAIN_OR_IP"; // <-- set after deploy
+    const form = document.getElementById('sendForm');
+    const status = document.getElementById('status');
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      status.textContent = "Uploading and starting job…";
+      const fd = new FormData(form);
+      try {
+        const res = await fetch(BACKEND + '/api/send', {
+          method: 'POST',
+          body: fd,
+          headers: {
+            // api_key sent as form field too; if you prefer, send in header:
+            // 'x-api-key': fd.get('api_key')
+          },
+        });
+        const data = await res.json();
+        if (!res.ok) throw data;
+        status.innerHTML = `Job started. Job ID: ${data.job_id}. Polling status...`;
+        // poll status
+        const jobId = data.job_id;
+        const poll = setInterval(async () => {
+          const s = await fetch(BACKEND + '/api/status/' + jobId);
+          const j = await s.json();
+          status.innerText = `Status: ${j.status}\n${j.message || ''}`;
+          if (j.status === 'done' || j.status === 'failed') clearInterval(poll);
+        }, 3000);
+      } catch (err) {
+        console.error(err);
+        status.textContent = "Error: " + (err.message || JSON.stringify(err));
+      }
+    });
+  </script>
+</body>
+</html>
